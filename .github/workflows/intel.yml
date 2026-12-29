@@ -1,0 +1,42 @@
+name: intel build
+
+on:
+  push:
+    branches: [intel-x86_64]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Build (x86_64 Release)
+        run: scripts/build.sh MARKETING_VERSION=0.50.0 CURRENT_PROJECT_VERSION=0.50.0
+      - name: Verify architecture, signature and disabled updater
+        run: |
+          app=build/DerivedData/Build/Products/Release/agterm.app
+          for name in agterm agtermctl agterm-session-host zmx; do
+            archs=$(lipo -archs "$app/Contents/MacOS/$name")
+            echo "$name: $archs"
+            [[ " $archs " == *" x86_64 "* ]] || exit 1
+          done
+          codesign --verify --deep --strict "$app"
+          feed=$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$app/Contents/Info.plist" 2>/dev/null || true)
+          [ -z "$feed" ] || { echo "updater feed is set: $feed" >&2; exit 1; }
+      - name: Package
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent build/DerivedData/Build/Products/Release/agterm.app agterm-0.50.0-x86_64.zip
+          shasum -a 256 agterm-0.50.0-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agterm-x86_64
+          path: agterm-0.50.0-x86_64.zip
+          if-no-files-found: error
