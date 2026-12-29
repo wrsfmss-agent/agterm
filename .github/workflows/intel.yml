@@ -10,8 +10,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,6 +41,6 @@ jobs:
           shasum -a 256 agterm-0.50.0-x86_64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: agterm-x86_64
+          name: agterm-x86_64-${{ matrix.runner }}
           path: agterm-0.50.0-x86_64.zip
           if-no-files-found: error
